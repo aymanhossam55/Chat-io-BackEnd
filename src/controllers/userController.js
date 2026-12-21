@@ -47,15 +47,27 @@ exports.register = async (req, res) => {
   try {
     const existingEmail = await User.findOne({ email: normalizedEmail });
     if (existingEmail) {
-      return res.status(400).json({ message: "email already exists" });
+      return res.status(409).json({
+        status: "fail",
+        message: "Email is already registered",
+        errors: [{ field: "email", message: "Email is already registered" }]
+      });
     }
     const existingPhone = await User.findOne({ phone: normalizedPhone });
     if (existingPhone) {
-      return res.status(400).json({ message: "phone already exists" });
+      return res.status(409).json({
+        status: "fail",
+        message: "Phone number is already registered",
+        errors: [{ field: "phone", message: "Phone number is already registered" }]
+      });
     }
     const existingUsername = await User.findOne({ username: normalizedUsername });
     if (existingUsername) {
-      return res.status(400).json({ message: "username already exists" });
+      return res.status(409).json({
+        status: "fail",
+        message: "Username is already taken",
+        errors: [{ field: "username", message: "Username is already taken" }]
+      });
     }
 
     // Hash the password

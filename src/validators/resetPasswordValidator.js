@@ -3,6 +3,9 @@ const validatorMiddleware = require("../middlewares/validatorMiddleware");
 
 exports.resetPasswordValidator = [
   check("password")
+    .notEmpty()
+    .withMessage("Password is required")
+    .bail()
     .isStrongPassword({
       minLength: 8,
       minLowercase: 1,

@@ -3,7 +3,11 @@ const validatorMiddleware = require("../middlewares/validatorMiddleware");
 
 
 exports.updatePasswordValidator = [
+    check("oldPassword").notEmpty().withMessage("Current password is required"),
     check("newPassword")
+  .notEmpty()
+  .withMessage("New password is required")
+  .bail()
   .isStrongPassword({
     minLength: 8,
     minLowercase: 1,

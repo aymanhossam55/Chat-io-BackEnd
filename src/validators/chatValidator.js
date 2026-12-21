@@ -7,7 +7,7 @@ exports.createGroupChatValidator = [
     .withMessage("users is empty")
     .isMongoId()
     .withMessage("invalid MongoId"),
-  check("chatName").notEmpty().withMessage("chatName is empty"),
+  check("chatName").trim().notEmpty().withMessage("Group name is required").bail().isLength({ max: 80 }).withMessage("Group name is too long"),
   validatorMiddleware
 ];
 
