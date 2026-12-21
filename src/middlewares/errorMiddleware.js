@@ -1,4 +1,3 @@
-// eslint-disable-next-line no-unused-vars
 const globalError = (err, req, res, next) => {
   if (process.env.NODE_ENV === "development") {
     sendErrorInDevelopment(err, res);

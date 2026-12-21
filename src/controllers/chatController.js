@@ -3,7 +3,6 @@ const expressAsyncHandler = require("express-async-handler");
 const Chat = require("../models/chatModel");
 const User = require("../models/userModel");
 const ApiError = require("../utils/ApiError");
-const Message = require("../models/messageModel");
 
 //creating and fetching one-one chat
 exports.createPrivateChat = expressAsyncHandler(async (req, res) => {
@@ -81,8 +80,8 @@ exports.createGroupChat = expressAsyncHandler(async (req, res) => {
     picture: req.body.picture,
     groupAdmin: req.user._id
   });
-  chat = await chat.save();
-  res.status(200).json(chat);
+  const savedChat = await chat.save();
+  res.status(200).json(savedChat);
 });
 
 exports.fetchGroupChats = expressAsyncHandler(async (req, res) => {

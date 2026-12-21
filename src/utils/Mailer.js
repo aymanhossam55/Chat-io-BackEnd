@@ -17,11 +17,8 @@ exports.sendMail = async (email, subject, message) => {
       to: email,
       subject,
       html: message
-    },
-    (err, info) => {
-      if (err) {
-        throw new ApiError(err.message, 500);
-      }
-    }
-  );
+    });
+  } catch {
+    throw new ApiError("Could not send email", 500);
+  }
 };

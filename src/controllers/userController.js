@@ -122,7 +122,8 @@ exports.login = async (req, res) => {
     const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
       expiresIn: process.env.JWT_EXPIRE
     });
-    const { password: _, ...others } = user._doc;
+    const others = { ...user._doc };
+    delete others.password;
     delete others.resetToken;
     delete others.resetTokenExpire;
     delete others.verificationCode;
@@ -246,7 +247,8 @@ exports.updateUser = expressAsyncHandler(async (req, res) => {
     return res.status(404).json({ message: "User not found" });
   }
 
-  const { password, ...userInfo } = updatedUser._doc;
+  const userInfo = { ...updatedUser._doc };
+  delete userInfo.password;
   delete userInfo.verificationCode;
   delete userInfo.isVerified;
   delete userInfo.resetToken;

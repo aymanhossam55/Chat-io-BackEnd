@@ -69,7 +69,7 @@ Ensure you have the following installed:
 MONGO_URI=your_mongodb_connection_string
 PORT=5000
 NODE_ENV=development
-SALT=your_salt_value
+SALT_ROUNDS=12
 JWT_SECRET=your_jwt_secret
 JWT_EXPIRE=30d
 COOKIE_EXPIRE=30*24*60*60*1000

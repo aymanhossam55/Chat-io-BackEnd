@@ -6,9 +6,15 @@ const morgan = require("morgan");
 const ApiError = require("./src/utils/ApiError.js");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
+const connectDB = require("./src/config/db");
 
 // Load env vars
 dotenv.config();
+if (process.env.NODE_ENV !== "test") {
+  connectDB().catch((err) => {
+    console.error("MongoDB connection failed:", err.message);
+  });
+}
 
 const userRoutes = require("./src/routes/userRoutes");
 const chatRoutes = require("./src/routes/chatRoutes.js");
