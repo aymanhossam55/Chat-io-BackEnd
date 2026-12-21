@@ -1,6 +1,5 @@
 const express = require("express");
 const {
-  createNotification,
   getUserNotifications,
   deleteAllUserNotifications,
   markAllNotificationsRead
@@ -13,7 +12,6 @@ const router = express.Router();
 router
   .route("/")
   .get(authMiddleware, getUserNotifications)
-  .post(authMiddleware, createNotification)
   .delete(authMiddleware, deleteAllUserNotifications);
 
 router.patch("/read", authMiddleware, markAllNotificationsRead);

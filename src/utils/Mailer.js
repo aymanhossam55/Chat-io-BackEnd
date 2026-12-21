@@ -14,7 +14,6 @@ const createTransporter = () => nodemailer.createTransport({
 
 // send email to user
 exports.sendMail = async (email, subject, message) => {
-<<<<<<< HEAD
   if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
     console.error("Email service configuration error: EMAIL_USER or EMAIL_PASS is missing");
     throw new ApiError("Email service is temporarily unavailable", 503);
@@ -23,33 +22,11 @@ exports.sendMail = async (email, subject, message) => {
   try {
     const transporter = createTransporter();
     await transporter.sendMail({
-      from: String(process.env.EMAIL_USER).trim(),
-      to: email,
-      subject,
-      html: message
-    });
-  } catch (error) {
-    console.error("Email delivery failed:", {
-      code: error.code || null,
-      command: error.command || null
-    });
-
-    if (error.code === "EAUTH") {
-      throw new ApiError(
-        "Email service authentication failed. Please use a valid Gmail App Password",
-        503
-      );
-    }
-
-    throw new ApiError("Email service is temporarily unavailable", 503);
-  }
-=======
-  transporter.sendMail(
-    {
       from: process.env.EMAIL_USER,
       to: email,
       subject,
       html: message
+<<<<<<< HEAD
     },
     (err, info) => {
       if (err) {
@@ -58,4 +35,10 @@ exports.sendMail = async (email, subject, message) => {
     }
   );
 >>>>>>> parent of fa44f9a (enhance project)
+=======
+    });
+  } catch (err) {
+    throw new ApiError("Could not send email", 500);
+  }
+>>>>>>> fa44f9a (enhance project)
 };

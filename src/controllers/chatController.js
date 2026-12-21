@@ -8,7 +8,14 @@ const ApiError = require("../utils/ApiError");
 exports.createPrivateChat = expressAsyncHandler(async (req, res) => {
   const { userId } = req.body;
   if (!userId) {
-    return res.status(400).json({ message: "User Id is required" });
+    throw new ApiError("User Id is required", 400);
+  }
+  if (userId === req.user._id.toString()) {
+    throw new ApiError("Cannot create a private chat with yourself", 400);
+  }
+  const targetUser = await User.findById(userId).select("_id");
+  if (!targetUser) {
+    throw new ApiError("User not found", 404);
   }
 
   let chat = await Chat.findOne({
@@ -54,11 +61,13 @@ exports.fetchPrivateChats = expressAsyncHandler(async (req, res) => {
   // If a search term is provided, further filter chats to include only those where
   // the other user's username matches the search term
   if (searchTerm) {
+    const escapedSearch = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const searchRegex = new RegExp(escapedSearch, "i");
     chats = chats.filter(chat => {
       // Find the user in the chat who is not the requesting user
       const otherUser = chat.usersRef.find(user => user._id.toString() !== req.user._id.toString());
       // Return true if the other user's username matches the search term
-      return otherUser && otherUser.username.toLowerCase().includes(searchTerm.toLowerCase());
+      return otherUser && searchRegex.test(otherUser.username);
     });
   }
 
@@ -67,13 +76,16 @@ exports.fetchPrivateChats = expressAsyncHandler(async (req, res) => {
 
 
 exports.createGroupChat = expressAsyncHandler(async (req, res) => {
-  let users = new Set([...req.body.users, req.user._id]);
+  const requestedUsers = Array.isArray(req.body.users) ? req.body.users : [];
+  let users = new Set([...requestedUsers, req.user._id]);
   users = Array.from(users);
   const { chatName } = req.body;
-  if (!users || users.length < 2) {
+  if (!chatName) {
+    throw new ApiError("Chat name is required", 400);
+  }
+  if (users.length < 2) {
     return res.status(400).json({ message: "Group members are required" });
   }
-<<<<<<< HEAD
   const existingUsers = await User.find({
     _id: { $in: users }
   }).select("_id");
@@ -82,8 +94,8 @@ exports.createGroupChat = expressAsyncHandler(async (req, res) => {
   }
   const chat = new Chat({
 =======
-  chat = new Chat({
->>>>>>> parent of fa44f9a (enhance project)
+  const chat = new Chat({
+>>>>>>> fa44f9a (enhance project)
     chatName,
     isGroup: true,
     usersRef: users,
@@ -120,6 +132,10 @@ exports.fetchGroupChats = expressAsyncHandler(async (req, res) => {
 
 exports.renameGroup = expressAsyncHandler(async (req, res) => {
   const { chatId, chatName } = req.body;
+  const chat = await Chat.findOne({ _id: chatId, groupAdmin: req.user._id });
+  if (!chat) {
+    throw new ApiError("Group not found or you are not the group admin", 404);
+  }
   const updatedChat = await Chat.findByIdAndUpdate(
     chatId,
     {
@@ -133,7 +149,7 @@ exports.renameGroup = expressAsyncHandler(async (req, res) => {
     .populate("groupAdmin", "-password");
 
   if (!updatedChat) {
-    throw new ApiError(error.message, 404);
+    throw new ApiError("Group not found", 404);
   } else {
     res.json(updatedChat);
   }
@@ -142,7 +158,7 @@ exports.addToGroup = expressAsyncHandler(async (req, res) => {
   const { chatId, userId } = req.body;
   const isAdmin = await Chat.findOne({ _id: chatId, groupAdmin: req.user._id });
   if (!isAdmin) {
-    throw new ApiError(error.message, 404);
+    throw new ApiError("Group not found or you are not the group admin", 404);
   }
   if (!await User.findById(userId).select("_id")) {
     throw new ApiError("User not found", 404);
@@ -156,7 +172,7 @@ exports.addToGroup = expressAsyncHandler(async (req, res) => {
     .populate("groupAdmin", "-password");
 
   if (!updatedGroupMembers) {
-    throw new ApiError(error.message, 404);
+    throw new ApiError("Group not found", 404);
   } else {
     res.json(updatedGroupMembers);
   }
@@ -166,7 +182,7 @@ exports.removeFromGroup = expressAsyncHandler(async (req, res) => {
 
   const isAdmin = await Chat.findOne({ _id: chatId, groupAdmin: req.user._id });
   if (!isAdmin) {
-    throw new ApiError(error.message, 404);
+    throw new ApiError("Group not found or you are not the group admin", 404);
   }
   if (isAdmin.groupAdmin.toString() === userId) {
     throw new ApiError("The group admin cannot be removed", 400);
@@ -180,7 +196,7 @@ exports.removeFromGroup = expressAsyncHandler(async (req, res) => {
     .populate("groupAdmin", "-password");
 
   if (!updatedGroupMembers) {
-    throw new ApiError(error.message, 404);
+    throw new ApiError("Group not found", 404);
   } else {
     res.json(updatedGroupMembers);
   }

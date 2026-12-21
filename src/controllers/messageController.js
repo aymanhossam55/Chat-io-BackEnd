@@ -2,12 +2,14 @@ const Message = require("../models/messageModel");
 const Chat = require("../models/chatModel");
 const Notification = require("../models/notificationModel"); // Import Notification model
 const expressAsyncHandler = require("express-async-handler");
+const ApiError = require("../utils/ApiError");
 
 exports.sendMessage = expressAsyncHandler(async (req, res) => {
     const { content, contentType, chatId } = req.body;
 
     const chat = await Chat.findById(chatId);
     if (!chat) {
+<<<<<<< HEAD
       throw new ApiError("Chat not found", 404);
     }
     const isMember = chat.usersRef.some((userId) => userId.toString() === req.user._id.toString());
@@ -16,6 +18,15 @@ exports.sendMessage = expressAsyncHandler(async (req, res) => {
     }
 
 >>>>>>> 1773203 (return everything)
+=======
+      return res.status(404).json({ success: false, message: "Chat not found." });
+    }
+    const isMember = chat.usersRef.some((userId) => userId.toString() === req.user._id.toString());
+    if (!isMember) {
+      return res.status(403).json({ success: false, message: "You are not a member of this chat." });
+    }
+
+>>>>>>> fa44f9a (enhance project)
     // Create a new message
     let message = new Message({
       sender: req.user._id,
@@ -33,7 +44,7 @@ exports.sendMessage = expressAsyncHandler(async (req, res) => {
     await Chat.findByIdAndUpdate(chatId, { latestMessage: message._id });
 
     // Find the chat to get the users involved
-    const chat = await Chat.findById(chatId).populate("usersRef", "_id");
+    await chat.populate("usersRef", "_id");
 
     // Create a notification for all users in the chat except the sender
     const receiverIds = chat.usersRef
@@ -80,10 +91,18 @@ exports.sendMessage = expressAsyncHandler(async (req, res) => {
 
 // Fetch messages for a chat or group chat or search messages
 exports.getMessages = expressAsyncHandler(async (req, res) => {
-  const page = parseInt(req?.query?.page) || 1;
-  const limit = parseInt(req?.query?.limit) || 7;
+  const page = Math.max(parseInt(req?.query?.page, 10) || 1, 1);
+  const limit = Math.min(Math.max(parseInt(req?.query?.limit, 10) || 7, 1), 100);
   const skip = (page - 1) * limit;
   const { chatId } = req.params;
+  const chat = await Chat.findById(chatId).select("usersRef");
+  if (!chat) {
+    throw new ApiError("Chat not found", 404);
+  }
+  const isMember = chat.usersRef.some((userId) => userId.toString() === req.user._id.toString());
+  if (!isMember) {
+    throw new ApiError("You are not a member of this chat", 403);
+  }
   const filterObject = req.query.search
     ? {
         chatRef: chatId,

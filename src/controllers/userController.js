@@ -18,13 +18,14 @@ exports.allUsers = expressAsyncHandler(async (req, res) => {
   };
   const { search } = req.query;
   if (search) {
+    const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     filter = {
       ...filter,
       $or: [
         //option "i" to make it case insensitive
-        { username: { $regex: search, $options: "i" } },
-        { email: { $regex: search, $options: "i" } },
-        { phone: { $regex: search, $options: "i" } }
+        { username: { $regex: escapedSearch, $options: "i" } },
+        { email: { $regex: escapedSearch, $options: "i" } },
+        { phone: { $regex: escapedSearch, $options: "i" } }
       ]
     };
   }
@@ -71,7 +72,8 @@ exports.register = async (req, res) => {
     }
 
     // Hash the password
-    const salt = await bcrypt.genSalt(parseInt(process.env.SALT));
+    const saltRounds = Number(process.env.SALT_ROUNDS) || 12;
+    const salt = await bcrypt.genSalt(saltRounds);
     const hashedPassword = await bcrypt.hash(password, salt);
 
     // Generate verification code
@@ -163,7 +165,8 @@ exports.login = async (req, res) => {
       .cookie("token", token, {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
-        maxAge: eval(process.env.COOKIE_EXPIRE)
+        sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+        maxAge: Number(process.env.COOKIE_EXPIRE) || 30 * 24 * 60 * 60 * 1000
       })
       .json({ message: "Login successful", user: others });
   } catch (error) {
@@ -272,11 +275,12 @@ exports.forgotPassword = expressAsyncHandler(async (req, res, next) => {
     });
   }
   // send email to user
+  const resetLifetimeSeconds = Number(process.env.RESET_TOKEN_EXPIRE) || 3600;
   const token = jwt.sign({ id: user.id }, process.env.JWT_SECRET, {
-    expiresIn: Date.now() + eval(process.env.RESET_TOKEN_EXPIRE)
+    expiresIn: resetLifetimeSeconds
   });
   user.resetToken = token;
-  user.resetTokenExpire = Date.now() + eval(process.env.RESET_TOKEN_EXPIRE);
+  user.resetTokenExpire = new Date(Date.now() + resetLifetimeSeconds * 1000);
   await user.save();
   const subject = "Password Reset";
   const message = `
@@ -300,12 +304,21 @@ exports.resetPassword = expressAsyncHandler(async (req, res) => {
   if (!resetToken) {
     throw new ApiError("Invalid token", 400);
   }
-  const decoded = jwt.verify(resetToken, process.env.JWT_SECRET);
+  let decoded;
+  try {
+    decoded = jwt.verify(resetToken, process.env.JWT_SECRET);
+  } catch {
+    throw new ApiError("Invalid or expired reset token", 400);
+  }
   const user = await User.findById(decoded.id);
   if (!user) {
     throw new ApiError("User not found", 404);
   }
-  const salt = await bcrypt.genSalt(parseInt(process.env.SALT));
+  if (user.resetToken !== resetToken || !user.resetTokenExpire || user.resetTokenExpire <= new Date()) {
+    throw new ApiError("Invalid or expired reset token", 400);
+  }
+  const saltRounds = Number(process.env.SALT_ROUNDS) || 12;
+  const salt = await bcrypt.genSalt(saltRounds);
   const hashedPassword = await bcrypt.hash(password, salt);
   user.password = hashedPassword;
   user.resetToken = "";
@@ -368,7 +381,8 @@ exports.updatePassword = expressAsyncHandler(async (req, res) => {
   }
 
   // Hash the new password and update
-  const salt = await bcrypt.genSalt(parseInt(process.env.SALT));
+  const saltRounds = Number(process.env.SALT_ROUNDS) || 12;
+  const salt = await bcrypt.genSalt(saltRounds);
   const hashedPassword = await bcrypt.hash(newPassword, salt);
   user.password = hashedPassword;
   await user.save();

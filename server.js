@@ -2,25 +2,18 @@ const { Server } = require("socket.io");
 const http = require("http");
 const PORT = process.env.PORT || 5000;
 const app = require("./app");
-<<<<<<< HEAD
 const connectDB = require("./src/config/db");
 const jwt = require("jsonwebtoken");
 const Chat = require("./src/models/chatModel");
 =======
->>>>>>> parent of fa44f9a (enhance project)
+const connectDB = require("./src/config/db");
+>>>>>>> fa44f9a (enhance project)
 
 const server = http.createServer(app);
-
-server.listen(PORT, () => {
-  console.log(
-    `Server running in ${process.env.NODE_ENV} mode on http://127.0.0.1:${PORT}`
-  );
-});
-
-//Setup Socket.io
 const io = new Server(server, {
   cors: {
-    origin: process.env.CLIENT_URL
+    origin: (process.env.CLIENT_URL || "").split(",").map((origin) => origin.trim()).filter(Boolean),
+    credentials: true
   }
 });
 
@@ -93,12 +86,6 @@ io.on("connection", (socket) => {
     }
   });
 
-  socket.on("messageReceived", (message) => {
-    process.env.NODE_ENV === "development" &&
-      console.log(`⚡: ${socket.id} received message: ${message}`);
-    socket.broadcast.to(message.chatRef._id)("messageReceived", message);
-  });
-
   socket.on("newChat", (chat, creatorId) => {
     process.env.NODE_ENV === "development" &&
       console.log(`⚡: ${socket.id} create chat: ${chat}`);
@@ -143,6 +130,15 @@ io.on("connection", (socket) => {
   });
 });
 
+const startServer = async () => {
+  await connectDB();
+  server.listen(PORT, () => {
+    console.log(
+      `Server running in ${process.env.NODE_ENV} mode on http://127.0.0.1:${PORT}`
+    );
+  });
+};
+
 process.on("unhandledRejection", (err) => {
   console.error(err.name, err.message);
   server.close(() => {
@@ -150,3 +146,12 @@ process.on("unhandledRejection", (err) => {
     process.exit(1);
   });
 });
+
+if (require.main === module) {
+  startServer().catch((err) => {
+    console.error("Failed to start server:", err.message);
+    process.exit(1);
+  });
+}
+
+module.exports = app;

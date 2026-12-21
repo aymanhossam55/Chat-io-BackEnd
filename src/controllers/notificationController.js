@@ -15,11 +15,11 @@ exports.getUserNotifications = expressAsyncHandler(async (req, res) => {
 });
 
 exports.createNotification = expressAsyncHandler(async (req, res) => {
-  const { sender, receiver, message, chatRef } = req.body;
+  const { receiver, message, chatRef } = req.body;
 
   let notification = new Notification({
-    sender,
-    receiver,
+    sender: req.user._id,
+    receiver: [receiver],
     message,
     chatRef,
   });
