@@ -1,22 +1,41 @@
-const test = require("node:test");
-const assert = require("node:assert/strict");
+const nodemailer = require("nodemailer");
+const ApiError = require("./ApiError");
 
-test("sendMail returns a service-unavailable error when SMTP credentials are missing", async () => {
-  const previousUser = process.env.EMAIL_USER;
-  const previousPass = process.env.EMAIL_PASS;
-  delete process.env.EMAIL_USER;
-  delete process.env.EMAIL_PASS;
+const MAIL_UNAVAILABLE_MESSAGE = "Email service is temporarily unavailable";
+
+function createServiceUnavailableError(cause) {
+  const err = new ApiError(MAIL_UNAVAILABLE_MESSAGE, 503);
+  err.isOperational = true;
+  if (cause) err.cause = cause;
+  return err;
+}
+
+async function sendMail(to, subject, html) {
+  const user = process.env.EMAIL_USER?.trim();
+  const pass = process.env.EMAIL_PASS?.trim();
+
+  if (!user || !pass) {
+    throw createServiceUnavailableError();
+  }
+
+  const transporter = nodemailer.createTransport({
+    service: "gmail",
+    auth: { user, pass },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000
+  });
 
   try {
-    const { sendMail } = require("../src/utils/Mailer");
-    await assert.rejects(
-      () => sendMail("test@example.com", "Test", "<p>Test</p>"),
-      (error) => error.statusCode === 503 && error.message === "Email service is temporarily unavailable"
-    );
-  } finally {
-    if (previousUser === undefined) delete process.env.EMAIL_USER;
-    else process.env.EMAIL_USER = previousUser;
-    if (previousPass === undefined) delete process.env.EMAIL_PASS;
-    else process.env.EMAIL_PASS = previousPass;
+    return await transporter.sendMail({
+      from: `"Chat-io" <${user}>`,
+      to,
+      subject,
+      html
+    });
+  } catch (error) {
+    throw createServiceUnavailableError(error);
   }
-});
+}
+
+module.exports = { sendMail };

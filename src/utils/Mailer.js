@@ -14,6 +14,7 @@ const createTransporter = () => nodemailer.createTransport({
 
 // send email to user
 exports.sendMail = async (email, subject, message) => {
+<<<<<<< HEAD
   if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
     console.error("Email service configuration error: EMAIL_USER or EMAIL_PASS is missing");
     throw new ApiError("Email service is temporarily unavailable", 503);
@@ -42,4 +43,19 @@ exports.sendMail = async (email, subject, message) => {
 
     throw new ApiError("Email service is temporarily unavailable", 503);
   }
+=======
+  transporter.sendMail(
+    {
+      from: process.env.EMAIL_USER,
+      to: email,
+      subject,
+      html: message
+    },
+    (err, info) => {
+      if (err) {
+        throw new ApiError(err.message, 500);
+      }
+    }
+  );
+>>>>>>> parent of fa44f9a (enhance project)
 };

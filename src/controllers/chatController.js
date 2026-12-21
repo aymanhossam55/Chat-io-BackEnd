@@ -73,6 +73,7 @@ exports.createGroupChat = expressAsyncHandler(async (req, res) => {
   if (!users || users.length < 2) {
     return res.status(400).json({ message: "Group members are required" });
   }
+<<<<<<< HEAD
   const existingUsers = await User.find({
     _id: { $in: users }
   }).select("_id");
@@ -80,6 +81,9 @@ exports.createGroupChat = expressAsyncHandler(async (req, res) => {
     throw new ApiError("One or more group users do not exist", 400);
   }
   const chat = new Chat({
+=======
+  chat = new Chat({
+>>>>>>> parent of fa44f9a (enhance project)
     chatName,
     isGroup: true,
     usersRef: users,

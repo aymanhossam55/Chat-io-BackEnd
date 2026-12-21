@@ -15,7 +15,7 @@ exports.sendMessage = expressAsyncHandler(async (req, res) => {
       throw new ApiError("You are not a member of this chat", 403);
     }
 
-
+>>>>>>> 1773203 (return everything)
     // Create a new message
     let message = new Message({
       sender: req.user._id,

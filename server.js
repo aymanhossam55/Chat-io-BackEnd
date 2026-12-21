@@ -2,9 +2,12 @@ const { Server } = require("socket.io");
 const http = require("http");
 const PORT = process.env.PORT || 5000;
 const app = require("./app");
+<<<<<<< HEAD
 const connectDB = require("./src/config/db");
 const jwt = require("jsonwebtoken");
 const Chat = require("./src/models/chatModel");
+=======
+>>>>>>> parent of fa44f9a (enhance project)
 
 const server = http.createServer(app);
 
