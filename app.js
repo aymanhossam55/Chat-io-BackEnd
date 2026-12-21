@@ -28,6 +28,15 @@ app.get("/health", (_req, res) => {
   });
 });
 
+app.get("/", (_req, res) => {
+  res.status(200).json({
+    status: "success",
+    message: "Chat-io API",
+    health: "/health",
+    api: "/api"
+  });
+});
+
 // middlewares
 app.use(helmet({ crossOriginResourcePolicy: false }));
 app.set("trust proxy", 1);
