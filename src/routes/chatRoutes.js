@@ -12,20 +12,20 @@ const {
   addToGroup,
   fetchGroupChats
 } = require("../controllers/chatController");
-const { createGroupChatValidator } = require("../validators/chatValidator");
+const { createGroupChatValidator, privateChatValidator, groupActionValidator, renameGroupValidator } = require("../validators/chatValidator");
 
 router
   .route("/")
-  .post(authMiddleware, createPrivateChat)
+  .post(authMiddleware, privateChatValidator, createPrivateChat)
   .get(authMiddleware, fetchPrivateChats);
 
 router
   .route("/group")
   .post(authMiddleware, createGroupChatValidator, createGroupChat)
   .get(authMiddleware, fetchGroupChats)
-  .put(authMiddleware, renameGroup);
+  .put(authMiddleware, renameGroupValidator, renameGroup);
 
-router.route("/group-add").put(authMiddleware, addToGroup);
-router.route("/group-remove").put(authMiddleware, removeFromGroup);
+router.route("/group-add").put(authMiddleware, groupActionValidator, addToGroup);
+router.route("/group-remove").put(authMiddleware, groupActionValidator, removeFromGroup);
 
 module.exports = router;

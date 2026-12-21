@@ -73,7 +73,13 @@ exports.createGroupChat = expressAsyncHandler(async (req, res) => {
   if (!users || users.length < 2) {
     return res.status(400).json({ message: "Group members are required" });
   }
-  chat = new Chat({
+  const existingUsers = await User.find({
+    _id: { $in: users }
+  }).select("_id");
+  if (existingUsers.length !== users.length) {
+    throw new ApiError("One or more group users do not exist", 400);
+  }
+  const chat = new Chat({
     chatName,
     isGroup: true,
     usersRef: users,
@@ -93,9 +99,10 @@ exports.fetchGroupChats = expressAsyncHandler(async (req, res) => {
   };
 
   if (searchTerm) {
+    const escapedSearch = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     searchCriteria = {
       ...searchCriteria,
-      chatName: { $regex: searchTerm, $options: "i" }
+      chatName: { $regex: escapedSearch, $options: "i" }
     };
   }
 
@@ -133,9 +140,12 @@ exports.addToGroup = expressAsyncHandler(async (req, res) => {
   if (!isAdmin) {
     throw new ApiError(error.message, 404);
   }
+  if (!await User.findById(userId).select("_id")) {
+    throw new ApiError("User not found", 404);
+  }
   const updatedGroupMembers = await Chat.findByIdAndUpdate(
     chatId,
-    { $push: { usersRef: userId } },
+    { $addToSet: { usersRef: userId } },
     { new: true }
   )
     .populate("usersRef", "-password")
@@ -153,6 +163,9 @@ exports.removeFromGroup = expressAsyncHandler(async (req, res) => {
   const isAdmin = await Chat.findOne({ _id: chatId, groupAdmin: req.user._id });
   if (!isAdmin) {
     throw new ApiError(error.message, 404);
+  }
+  if (isAdmin.groupAdmin.toString() === userId) {
+    throw new ApiError("The group admin cannot be removed", 400);
   }
   const updatedGroupMembers = await Chat.findByIdAndUpdate(
     chatId,

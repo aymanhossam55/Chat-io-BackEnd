@@ -2,16 +2,10 @@ const { check } = require("express-validator");
 const validatorMiddleware = require("../middlewares/validatorMiddleware");
 
 exports.RegisterValidator = [
-    check("email").custom((value) => {
-        // Check if the value is an email
-        const isEmail = /^[a-zA-Z0-9._%+-]+@(gmail\.com|outlook\.com)$/.test(value);
-        if (isEmail) return true;
+    check("name").trim().notEmpty().isLength({ min: 2, max: 80 }).withMessage("Name must be 2-80 characters"),
+    check("email").trim().isEmail().normalizeEmail().withMessage("Please provide a valid email"),
 
-        // If none of the above conditions are met, throw an error
-        throw new Error("Invalid email. Only Gmail and Outlook email addresses are allowed.");
-      }),
-
-      check("phone").custom((value) => {
+      check("phone").trim().custom((value) => {
         // Check if the value is a phone number (you can modify the regex for your country's phone format)
         const isPhone = /^01[0-2,5]{1}[0-9]{8}$/.test(value);
         if (isPhone) return true;
@@ -30,7 +24,7 @@ exports.RegisterValidator = [
   })
   .withMessage("Password must be at least 8 characters long, and include at least one uppercase letter, one lowercase letter, one number, and one symbol."),
 
-      check("username").custom((value) => {
+      check("username").trim().isLength({ min: 3, max: 30 }).withMessage("Username must be 3-30 characters").custom((value) => {
         // Check if the value is a username (define your own username validation rules)
         const isUsername = /^[a-zA-Z0-9_.-]+$/.test(value);
         if (isUsername) return true;

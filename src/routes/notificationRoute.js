@@ -3,6 +3,7 @@ const {
   createNotification,
   getUserNotifications,
   deleteAllUserNotifications,
+  markAllNotificationsRead
 } = require("../controllers/notificationController");
 const authMiddleware = require("../middlewares/authMiddleware");
 
@@ -14,6 +15,8 @@ router
   .get(authMiddleware, getUserNotifications)
   .post(authMiddleware, createNotification)
   .delete(authMiddleware, deleteAllUserNotifications);
+
+router.patch("/read", authMiddleware, markAllNotificationsRead);
 
 
 module.exports = router;

@@ -4,7 +4,7 @@ const expressAsyncHandler = require("express-async-handler");
 // Get all notifications for a user
 exports.getUserNotifications = expressAsyncHandler(async (req, res) => {
   const notifications = await Notification.find({ receiver: req.user._id })
-    .sort("createdAt")
+    .sort("-createdAt")
     .populate("sender", "username avatar _id")
     .populate("message", "content contentType");
 
@@ -46,5 +46,16 @@ exports.deleteAllUserNotifications = expressAsyncHandler(async (req, res) => {
     success: true,
     message: "All notifications deleted successfully.",
     deletedCount: result.deletedCount,
+  });
+});
+
+exports.markAllNotificationsRead = expressAsyncHandler(async (req, res) => {
+  await Notification.updateMany(
+    { receiver: req.user._id, read: false },
+    { $set: { read: true } }
+  );
+  res.status(200).json({
+    status: "success",
+    message: "Notifications marked as read"
   });
 });

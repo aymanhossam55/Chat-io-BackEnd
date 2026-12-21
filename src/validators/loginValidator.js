@@ -2,21 +2,7 @@ const { check } = require("express-validator");
 const validatorMiddleware = require("../middlewares/validatorMiddleware");
 
 exports.loginValidator = [
-  check("email").custom((value) => {
-    // Check if the value is an email
-    const isEmail = /^[a-zA-Z0-9._%+-]+@(gmail\.com|outlook\.com)$/.test(value);
-    if (isEmail) return true;
-
-    // Check if the value is a phone number (you can modify the regex for your country's phone format)
-    const isPhone = /^01[0-2,5]{1}[0-9]{8}$/.test(value);
-    if (isPhone) return true;
-
-    // Check if the value is a username (define your own username validation rules)
-    const isUsername = /^[a-zA-Z0-9_.-]+$/.test(value);
-    if (isUsername) return true;
-
-    // If none of the above conditions are met, throw an error
-    throw new Error("Input must be a valid email, username, or phone number");
-  }),
+  check("email").trim().notEmpty().isLength({ max: 254 }).withMessage("Email, username, or phone is required"),
+  check("password").isLength({ min: 8, max: 128 }).withMessage("Password is required"),
   validatorMiddleware
 ];

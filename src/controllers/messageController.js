@@ -3,14 +3,23 @@ const Chat = require("../models/chatModel");
 const Notification = require("../models/notificationModel"); // Import Notification model
 const expressAsyncHandler = require("express-async-handler");
 
-exports.sendMessage = async (req, res) => {
-  try {
+exports.sendMessage = expressAsyncHandler(async (req, res) => {
     const { content, contentType, chatId } = req.body;
+
+    const chat = await Chat.findById(chatId);
+    if (!chat) {
+      throw new ApiError("Chat not found", 404);
+    }
+    const isMember = chat.usersRef.some((userId) => userId.toString() === req.user._id.toString());
+    if (!isMember) {
+      throw new ApiError("You are not a member of this chat", 403);
+    }
+
 
     // Create a new message
     let message = new Message({
-      sender: req.user, // Assumes `req.user` contains the logged-in user's ID
-      content,
+      sender: req.user._id,
+      content: content.trim(),
       contentType: contentType || "text", // Default content type to 'text' if not provided
       chatRef: chatId,
       isSeen: false,
@@ -66,15 +75,7 @@ exports.sendMessage = async (req, res) => {
       success: true,
       data: message,
     });
-  } catch (error) {
-    // Handle errors and respond with a 500 status
-    res.status(500).json({
-      success: false,
-      message: "Failed to send message.",
-      error: error.message,
-    });
-  }
-};
+});
 
 
 // Fetch messages for a chat or group chat or search messages
@@ -87,8 +88,8 @@ exports.getMessages = expressAsyncHandler(async (req, res) => {
     ? {
         chatRef: chatId,
         $or: [
-          { content: { $regex: req.query.search, $options: "i" } },
-          { contentType: { $regex: req.query.search, $options: "i" } }
+          { content: { $regex: req.query.search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } },
+          { contentType: { $regex: req.query.search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } }
         ]
       }
     : { chatRef: chatId };
