@@ -9,24 +9,12 @@ exports.sendMessage = expressAsyncHandler(async (req, res) => {
 
     const chat = await Chat.findById(chatId);
     if (!chat) {
-<<<<<<< HEAD
       throw new ApiError("Chat not found", 404);
     }
     const isMember = chat.usersRef.some((userId) => userId.toString() === req.user._id.toString());
     if (!isMember) {
       throw new ApiError("You are not a member of this chat", 403);
     }
-
->>>>>>> 1773203 (return everything)
-=======
-      return res.status(404).json({ success: false, message: "Chat not found." });
-    }
-    const isMember = chat.usersRef.some((userId) => userId.toString() === req.user._id.toString());
-    if (!isMember) {
-      return res.status(403).json({ success: false, message: "You are not a member of this chat." });
-    }
-
->>>>>>> fa44f9a (enhance project)
     // Create a new message
     let message = new Message({
       sender: req.user._id,

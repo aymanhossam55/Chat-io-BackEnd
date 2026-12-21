@@ -93,9 +93,6 @@ exports.createGroupChat = expressAsyncHandler(async (req, res) => {
     throw new ApiError("One or more group users do not exist", 400);
   }
   const chat = new Chat({
-=======
-  const chat = new Chat({
->>>>>>> fa44f9a (enhance project)
     chatName,
     isGroup: true,
     usersRef: users,

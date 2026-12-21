@@ -5,9 +5,6 @@ const app = require("./app");
 const connectDB = require("./src/config/db");
 const jwt = require("jsonwebtoken");
 const Chat = require("./src/models/chatModel");
-=======
-const connectDB = require("./src/config/db");
->>>>>>> fa44f9a (enhance project)
 
 const server = http.createServer(app);
 const io = new Server(server, {

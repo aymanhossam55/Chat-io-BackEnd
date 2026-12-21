@@ -22,23 +22,24 @@ exports.sendMail = async (email, subject, message) => {
   try {
     const transporter = createTransporter();
     await transporter.sendMail({
-      from: process.env.EMAIL_USER,
+      from: String(process.env.EMAIL_USER).trim(),
       to: email,
       subject,
       html: message
-<<<<<<< HEAD
-    },
-    (err, info) => {
-      if (err) {
-        throw new ApiError(err.message, 500);
-      }
-    }
-  );
->>>>>>> parent of fa44f9a (enhance project)
-=======
     });
-  } catch (err) {
-    throw new ApiError("Could not send email", 500);
+  } catch (error) {
+    console.error("Email delivery failed:", {
+      code: error.code || null,
+      command: error.command || null
+    });
+
+    if (error.code === "EAUTH") {
+      throw new ApiError(
+        "Email service authentication failed. Please use a valid Gmail App Password",
+        503
+      );
+    }
+
+    throw new ApiError("Email service is temporarily unavailable", 503);
   }
->>>>>>> fa44f9a (enhance project)
 };
