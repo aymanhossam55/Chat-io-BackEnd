@@ -5,8 +5,6 @@ const chatSchema = new mongoose.Schema(
     chatName: {
       type: String,
       required: [true, "Please provide a Group Name"],
-      trim: true,
-      maxlength: 80
     },
     isGroup: {
       type: Boolean,

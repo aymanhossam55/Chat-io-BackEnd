@@ -2,10 +2,16 @@ const { check } = require("express-validator");
 const validatorMiddleware = require("../middlewares/validatorMiddleware");
 
 exports.RegisterValidator = [
-    check("name").trim().notEmpty().withMessage("Full name is required").bail().isLength({ min: 2, max: 80 }).withMessage("Full name must be between 2 and 80 characters"),
-    check("email").trim().notEmpty().withMessage("Email is required").bail().isEmail().normalizeEmail().withMessage("Please enter a valid email address"),
+    check("email").custom((value) => {
+        // Check if the value is an email
+        const isEmail = /^[a-zA-Z0-9._%+-]+@(gmail\.com|outlook\.com)$/.test(value);
+        if (isEmail) return true;
 
-      check("phone").trim().notEmpty().withMessage("Phone number is required").bail().custom((value) => {
+        // If none of the above conditions are met, throw an error
+        throw new Error("Invalid email. Only Gmail and Outlook email addresses are allowed.");
+      }),
+
+      check("phone").custom((value) => {
         // Check if the value is a phone number (you can modify the regex for your country's phone format)
         const isPhone = /^01[0-2,5]{1}[0-9]{8}$/.test(value);
         if (isPhone) return true;
@@ -15,9 +21,6 @@ exports.RegisterValidator = [
       }),
 
       check("password")
-  .notEmpty()
-  .withMessage("Password is required")
-  .bail()
   .isStrongPassword({
     minLength: 8,
     minLowercase: 1,
@@ -27,7 +30,7 @@ exports.RegisterValidator = [
   })
   .withMessage("Password must be at least 8 characters long, and include at least one uppercase letter, one lowercase letter, one number, and one symbol."),
 
-      check("username").trim().notEmpty().withMessage("Username is required").bail().isLength({ min: 3, max: 30 }).withMessage("Username must be between 3 and 30 characters").bail().custom((value) => {
+      check("username").custom((value) => {
         // Check if the value is a username (define your own username validation rules)
         const isUsername = /^[a-zA-Z0-9_.-]+$/.test(value);
         if (isUsername) return true;

@@ -28,8 +28,7 @@ const userSchema = new mongoose.Schema(
     password: {
       type: String,
       required: [true, "Please provide a password"],
-      minlength: 8,
-      select: false
+      minlength: 6
     },
     avatar: {
       type: String,
@@ -50,12 +49,7 @@ const userSchema = new mongoose.Schema(
       default: ""
     },
     verificationCode: {
-      type: String,
-      select: false
-    },
-    verificationCodeExpires: {
-      type: Date,
-      select: false
+      type: String
     },
     isVerified: {
       type: Boolean,

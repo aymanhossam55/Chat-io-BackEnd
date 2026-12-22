@@ -9,9 +9,7 @@ const messageSchema = new mongoose.Schema(
     },
     content: {
       type: String,
-      required: [true, "Please provide a content"],
-      trim: true,
-      maxlength: 5000
+      required: [true, "Please provide a content"]
     },
     contentType: {
       type: String,

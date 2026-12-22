@@ -2,57 +2,37 @@ const { Server } = require("socket.io");
 const http = require("http");
 const PORT = process.env.PORT || 5000;
 const app = require("./app");
-const connectDB = require("./src/config/db");
-const jwt = require("jsonwebtoken");
-const Chat = require("./src/models/chatModel");
 
 const server = http.createServer(app);
+
+server.listen(PORT, () => {
+  console.log(
+    `Server running in ${process.env.NODE_ENV} mode on http://127.0.0.1:${PORT}`
+  );
+});
+
+//Setup Socket.io
 const io = new Server(server, {
   cors: {
-    origin: (process.env.CLIENT_URL || "").split(",").map((origin) => origin.trim()).filter(Boolean),
-    credentials: true
+    origin: process.env.CLIENT_URL
   }
 });
 
 io.on("connection", (socket) => {
-  let socketUserId = null;
-  const token = socket.handshake.auth?.token;
-  if (token) {
-    try {
-      ({ id: socketUserId } = jwt.verify(token, process.env.JWT_SECRET));
-    } catch {
-      socketUserId = null;
-    }
-  }
-
   process.env.NODE_ENV === "development" &&
     console.log(`⚡: ${socket.id} user just connected`);
 
   socket.on("subscribe", (userId) => {
-    if (socketUserId && userId !== socketUserId) {
-      return;
-    }
     process.env.NODE_ENV === "development" &&
       console.log(`⚡: ${socket.id} subscribe to room ${userId}`);
     socket.join(userId);
     socket.emit("connected");
   });
 
-  socket.on("joinChat", async (room) => {
-    if (!room) return;
-    try {
-      if (socketUserId) {
-        const chat = await Chat.findById(room).select("usersRef");
-        if (!chat || !chat.usersRef.some((id) => id.toString() === socketUserId)) {
-          return;
-        }
-      }
-      socket.join(room);
-      process.env.NODE_ENV === "development" &&
-        console.log(`⚡: ${socket.id} joined room ${room}`);
-    } catch {
-      return;
-    }
+  socket.on("joinChat", (room) => {
+    process.env.NODE_ENV === "development" &&
+      console.log(`⚡: ${socket.id} joined room ${room}`);
+    socket.join(room);
   });
 
   socket.on("typing", (room, username) => {
@@ -67,20 +47,16 @@ io.on("connection", (socket) => {
     socket.broadcast.to(room).emit("stopTyping");
   });
 
-  socket.on("newMessage", async (message) => {
-    if (!message?.chatRef?._id) return;
-    try {
-      const chat = await Chat.findById(message.chatRef._id).select("usersRef");
-      if (!chat) return;
-      if (socketUserId && !chat.usersRef.some((id) => id.toString() === socketUserId)) {
-        return;
-      }
-      process.env.NODE_ENV === "development" &&
-        console.log(`⚡: ${socket.id} sent message: ${message}`);
-      socket.broadcast.to(message.chatRef._id).emit("messageReceived", message);
-    } catch {
-      return;
-    }
+  socket.on("newMessage", (message) => {
+    process.env.NODE_ENV === "development" &&
+      console.log(`⚡: ${socket.id} sent message: ${message}`);
+    socket.broadcast.to(message.chatRef._id).emit("messageReceived", message);
+  });
+
+  socket.on("messageReceived", (message) => {
+    process.env.NODE_ENV === "development" &&
+      console.log(`⚡: ${socket.id} received message: ${message}`);
+    socket.broadcast.to(message.chatRef._id)("messageReceived", message);
   });
 
   socket.on("newChat", (chat, creatorId) => {
@@ -127,15 +103,6 @@ io.on("connection", (socket) => {
   });
 });
 
-const startServer = async () => {
-  await connectDB();
-  server.listen(PORT, () => {
-    console.log(
-      `Server running in ${process.env.NODE_ENV} mode on http://127.0.0.1:${PORT}`
-    );
-  });
-};
-
 process.on("unhandledRejection", (err) => {
   console.error(err.name, err.message);
   server.close(() => {
@@ -143,12 +110,3 @@ process.on("unhandledRejection", (err) => {
     process.exit(1);
   });
 });
-
-if (require.main === module) {
-  startServer().catch((err) => {
-    console.error("Failed to start server:", err.message);
-    process.exit(1);
-  });
-}
-
-module.exports = app;

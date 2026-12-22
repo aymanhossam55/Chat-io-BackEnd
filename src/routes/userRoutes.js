@@ -9,8 +9,7 @@ const {
   verifyEmail,
   logout,
   updateUser,
-  updatePassword,
-  resendVerification
+  updatePassword
 } = require("../controllers/userController");
 const router = express.Router();
 const authMiddleware = require("../middlewares/authMiddleware");
@@ -20,17 +19,12 @@ const {
 const { loginValidator } = require("../validators/loginValidator");
 const { RegisterValidator } = require("../validators/RegisterValidator");
 const { updatePasswordValidator } = require("../validators/updatePasswordValidator");
-const { verifyEmailValidator } = require("../validators/verifyEmailValidator");
-const { resetPasswordValidator } = require("../validators/resetPasswordValidator");
-const { updateUserValidator } = require("../validators/updateUserValidator");
-const { resendVerificationValidator } = require("../validators/resendVerificationValidator");
 
 router.post("/register", RegisterValidator, register);
 router.post("/login", loginValidator, login);
 router.post("/forgot-password", forgotPasswordValidator, forgotPassword);
-router.post("/verify", verifyEmailValidator, verifyEmail);
-router.post("/resend-verification", resendVerificationValidator, resendVerification);
-router.post("/reset-password/:resetToken", resetPasswordValidator, resetPassword);
+router.post("/verify", verifyEmail);
+router.post("/reset-password/:resetToken", resetPassword);
 router.get("/logout", authMiddleware, logout);
 
 router.put("/change-password", authMiddleware,updatePasswordValidator ,updatePassword);
@@ -38,7 +32,7 @@ router.put("/change-password", authMiddleware,updatePasswordValidator ,updatePas
 
 router
   .route("/")
-  .put(authMiddleware, updateUserValidator, updateUser)
+  .put(authMiddleware, updateUser)
   .delete(authMiddleware, deleteUser)
   .get(authMiddleware, allUsers);
 

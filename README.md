@@ -69,7 +69,7 @@ Ensure you have the following installed:
 MONGO_URI=your_mongodb_connection_string
 PORT=5000
 NODE_ENV=development
-SALT_ROUNDS=12
+SALT=your_salt_value
 JWT_SECRET=your_jwt_secret
 JWT_EXPIRE=30d
 COOKIE_EXPIRE=30*24*60*60*1000
@@ -91,7 +91,7 @@ CLIENT_URL=http://127.0.0.1:5173
 
 ## Frontend Repository
 
-To fully run the application, you need to set up the frontend. You can find the frontend repository and instructions [here](https://github.com/aymanhossam55/Chat-io-FrontEnd).
+To fully run the application, you need to set up the frontend. You can find the frontend repository and instructions [here](https://github.com/mostafa2113/reactjs-chat.io.git).
 
 ## Contributing
 

@@ -2,23 +2,15 @@ const Message = require("../models/messageModel");
 const Chat = require("../models/chatModel");
 const Notification = require("../models/notificationModel"); // Import Notification model
 const expressAsyncHandler = require("express-async-handler");
-const ApiError = require("../utils/ApiError");
 
-exports.sendMessage = expressAsyncHandler(async (req, res) => {
+exports.sendMessage = async (req, res) => {
+  try {
     const { content, contentType, chatId } = req.body;
 
-    const chat = await Chat.findById(chatId);
-    if (!chat) {
-      throw new ApiError("Chat not found", 404);
-    }
-    const isMember = chat.usersRef.some((userId) => userId.toString() === req.user._id.toString());
-    if (!isMember) {
-      throw new ApiError("You are not a member of this chat", 403);
-    }
     // Create a new message
     let message = new Message({
-      sender: req.user._id,
-      content: content.trim(),
+      sender: req.user, // Assumes `req.user` contains the logged-in user's ID
+      content,
       contentType: contentType || "text", // Default content type to 'text' if not provided
       chatRef: chatId,
       isSeen: false,
@@ -32,7 +24,7 @@ exports.sendMessage = expressAsyncHandler(async (req, res) => {
     await Chat.findByIdAndUpdate(chatId, { latestMessage: message._id });
 
     // Find the chat to get the users involved
-    await chat.populate("usersRef", "_id");
+    const chat = await Chat.findById(chatId).populate("usersRef", "_id");
 
     // Create a notification for all users in the chat except the sender
     const receiverIds = chat.usersRef
@@ -74,29 +66,29 @@ exports.sendMessage = expressAsyncHandler(async (req, res) => {
       success: true,
       data: message,
     });
-});
+  } catch (error) {
+    // Handle errors and respond with a 500 status
+    res.status(500).json({
+      success: false,
+      message: "Failed to send message.",
+      error: error.message,
+    });
+  }
+};
 
 
 // Fetch messages for a chat or group chat or search messages
 exports.getMessages = expressAsyncHandler(async (req, res) => {
-  const page = Math.max(parseInt(req?.query?.page, 10) || 1, 1);
-  const limit = Math.min(Math.max(parseInt(req?.query?.limit, 10) || 7, 1), 100);
+  const page = parseInt(req?.query?.page) || 1;
+  const limit = parseInt(req?.query?.limit) || 7;
   const skip = (page - 1) * limit;
   const { chatId } = req.params;
-  const chat = await Chat.findById(chatId).select("usersRef");
-  if (!chat) {
-    throw new ApiError("Chat not found", 404);
-  }
-  const isMember = chat.usersRef.some((userId) => userId.toString() === req.user._id.toString());
-  if (!isMember) {
-    throw new ApiError("You are not a member of this chat", 403);
-  }
   const filterObject = req.query.search
     ? {
         chatRef: chatId,
         $or: [
-          { content: { $regex: req.query.search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } },
-          { contentType: { $regex: req.query.search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } }
+          { content: { $regex: req.query.search, $options: "i" } },
+          { contentType: { $regex: req.query.search, $options: "i" } }
         ]
       }
     : { chatRef: chatId };
