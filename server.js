@@ -5,16 +5,22 @@ const app = require("./app");
 
 const server = http.createServer(app);
 
-server.listen(PORT, () => {
+server.listen(PORT, "0.0.0.0", () => {
   console.log(
     `Server running in ${process.env.NODE_ENV} mode on http://127.0.0.1:${PORT}`
   );
 });
 
 //Setup Socket.io
+const clientOrigins = (process.env.CLIENT_URL || "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 const io = new Server(server, {
   cors: {
-    origin: process.env.CLIENT_URL
+    origin: clientOrigins.length > 1 ? clientOrigins : clientOrigins[0] || false,
+    credentials: true
   }
 });
 

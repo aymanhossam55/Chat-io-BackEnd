@@ -7,7 +7,7 @@ export default [
   {languageOptions: { globals: globals.node },rules: {
     "no-unused-vars": [
       "error",
-      { argsIgnorePattern: /^next$|^req$|^res$|^_$/ }
+      { argsIgnorePattern: "^next$|^req$|^res$|^_$" }
     ]
   }},
   pluginJs.configs.recommended,

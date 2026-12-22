@@ -32,6 +32,6 @@
     "nodemon": "^3.1.7"
   },
   "engines": {
-    "node": "v20.x"
+    "node": "20.x"
   }
 }

@@ -21,7 +21,17 @@ connectDB();
 const app = express();
 
 // middlewares
-app.use(cors({ origin: process.env.CLIENT_URL, credentials: true }));
+const clientOrigins = (process.env.CLIENT_URL || "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin: clientOrigins.length > 1 ? clientOrigins : clientOrigins[0] || false,
+    credentials: true
+  })
+);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
@@ -31,6 +41,10 @@ if (process.env.NODE_ENV === "development") {
 } else {
   app.use(morgan("combined"));
 }
+
+  app.get("/health", (req, res) => {
+    res.status(200).json({ status: "ok" });
+  });
 
 // mount Routes
 app.use("/api/user", userRoutes);

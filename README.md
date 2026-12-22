@@ -79,6 +79,29 @@ RESET_TOKEN_EXPIRE=3600
 CLIENT_URL=http://127.0.0.1:5173
 ```
 
+## Railway deployment
+
+1. Push this repository to GitHub.
+2. In Railway, select **New Project** > **Deploy from GitHub repo**.
+3. Add the variables from `.env.example` in Railway's **Variables** tab. Do not upload the real `.env` file.
+4. Set `NODE_ENV=production`.
+5. Set `CLIENT_URL` to the Vercel frontend URL, for example `https://chat-app.vercel.app`.
+6. Deploy and copy the public Railway URL.
+7. In the Vercel frontend, set `VITE_SOCKET_URL` (or the socket variable used by the frontend) to the Railway URL.
+
+Example frontend API and socket variables:
+
+```env
+VITE_API_URL=https://your-backend.up.railway.app/api
+VITE_SOCKET_URL=https://your-backend.up.railway.app
+```
+
+Use a comma-separated `CLIENT_URL` value if you need to allow both local and Vercel origins:
+
+```env
+CLIENT_URL=http://127.0.0.1:5173,http://localhost:5173,https://your-frontend.vercel.app
+```
+
 ## Usage
 
 1. **Run the backend:**:
