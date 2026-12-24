@@ -97,10 +97,15 @@ exports.register = async (req, res) => {
 // Login user
 exports.login = async (req, res) => {
   const { email, password } = req.body;
+  const loginIdentity = email?.trim().toLowerCase();
 
   try {
     const user = await User.findOne({
-      $or: [{ email }, { username: email }, { phone: email }]
+      $or: [
+        { email: loginIdentity },
+        { username: loginIdentity },
+        { phone: loginIdentity }
+      ]
     });
     if (!user) {
       return res.status(400).json({ message: "User not found" });
@@ -122,18 +127,27 @@ exports.login = async (req, res) => {
     const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
       expiresIn: process.env.JWT_EXPIRE
     });
-    const { password: _, ...others } = user._doc;
+    const others = { ...user._doc };
+    delete others.password;
     delete others.resetToken;
     delete others.resetTokenExpire;
     delete others.verificationCode;
     delete others.isVerified;
+    const cookieOptions = {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+      maxAge: Number(process.env.COOKIE_EXPIRE || 2592000000),
+      path: "/"
+    };
     res
-      .cookie("token", token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        maxAge: eval(process.env.COOKIE_EXPIRE)
-      })
-      .json({ message: "Login successful", user: others });
+      .cookie("token", token, cookieOptions)
+      .json({
+        status: "success",
+        message: "Login successful",
+        token,
+        user: others
+      });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -246,7 +260,8 @@ exports.updateUser = expressAsyncHandler(async (req, res) => {
     return res.status(404).json({ message: "User not found" });
   }
 
-  const { password, ...userInfo } = updatedUser._doc;
+  const userInfo = { ...updatedUser._doc };
+  delete userInfo.password;
   delete userInfo.verificationCode;
   delete userInfo.isVerified;
   delete userInfo.resetToken;
@@ -281,10 +296,37 @@ exports.updatePassword = expressAsyncHandler(async (req, res) => {
   res.json({ message: "Password updated successfully" });
 });
 
+// Save Last Seen visibility
+exports.updateLastSeenVisibility = expressAsyncHandler(async (req, res) => {
+  const { lastSeenVisibility } = req.body;
+  if (!["everyone", "nobody", "contacts"].includes(lastSeenVisibility)) {
+    throw new ApiError(
+      "lastSeenVisibility must be everyone, nobody, or contacts",
+      400
+    );
+  }
+
+  req.user.lastSeenVisibility = lastSeenVisibility;
+  await req.user.save();
+
+  res.status(200).json({
+    status: "success",
+    lastSeenVisibility: req.user.lastSeenVisibility
+  });
+});
+
 
 // Logout Controller
-exports.logout = expressAsyncHandler((req, res) => {
-  res.clearCookie("token"); // Assuming you're storing the JWT in a cookie named 'token'
+exports.logout = expressAsyncHandler(async (req, res) => {
+  req.user.isOnline = false;
+  req.user.lastSeen = new Date();
+  await req.user.save();
+  res.clearCookie("token", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+    path: "/"
+  });
   res.status(200).json({
     status: "success",
     message: "Logged out successfully"

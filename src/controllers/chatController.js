@@ -1,9 +1,7 @@
 const expressAsyncHandler = require("express-async-handler");
 
 const Chat = require("../models/chatModel");
-const User = require("../models/userModel");
 const ApiError = require("../utils/ApiError");
-const Message = require("../models/messageModel");
 
 //creating and fetching one-one chat
 exports.createPrivateChat = expressAsyncHandler(async (req, res) => {
@@ -21,14 +19,17 @@ exports.createPrivateChat = expressAsyncHandler(async (req, res) => {
   });
 
   if (!chat) {
-    chat = new Chat({
+    const newChat = new Chat({
       chatName: "Private Chat",
       isGroup: false,
       usersRef: [req.user._id, userId]
     });
-    chat = await chat.save();
+    chat = await newChat.save();
   }
-  chat = await chat.populate("usersRef", "username _id");
+  chat = await chat.populate(
+    "usersRef",
+    "username name avatar _id isOnline lastSeen lastSeenVisibility"
+  );
   res.status(200).json(chat);
 });
 
@@ -43,7 +44,10 @@ exports.fetchPrivateChats = expressAsyncHandler(async (req, res) => {
 
   // Fetch all private chats involving the current user
   let chats = await Chat.find(searchCriteria)
-    .populate("usersRef", "username name avatar _id")
+    .populate(
+      "usersRef",
+      "username name avatar _id isOnline lastSeen lastSeenVisibility"
+    )
     .populate("latestMessage")
     .sort({ updatedAt: -1 });
 
@@ -74,15 +78,15 @@ exports.createGroupChat = expressAsyncHandler(async (req, res) => {
   if (!users || users.length < 2) {
     return res.status(400).json({ message: "Group members are required" });
   }
-  chat = new Chat({
+  const chat = new Chat({
     chatName,
     isGroup: true,
     usersRef: users,
     picture: req.body.picture,
     groupAdmin: req.user._id
   });
-  chat = await chat.save();
-  res.status(200).json(chat);
+  const savedChat = await chat.save();
+  res.status(200).json(savedChat);
 });
 
 exports.fetchGroupChats = expressAsyncHandler(async (req, res) => {
@@ -123,7 +127,7 @@ exports.renameGroup = expressAsyncHandler(async (req, res) => {
     .populate("groupAdmin", "-password");
 
   if (!updatedChat) {
-    throw new ApiError(error.message, 404);
+    throw new ApiError("Chat not found", 404);
   } else {
     res.json(updatedChat);
   }
@@ -132,7 +136,7 @@ exports.addToGroup = expressAsyncHandler(async (req, res) => {
   const { chatId, userId } = req.body;
   const isAdmin = await Chat.findOne({ _id: chatId, groupAdmin: req.user._id });
   if (!isAdmin) {
-    throw new ApiError(error.message, 404);
+    throw new ApiError("Only the group admin can add members", 403);
   }
   const updatedGroupMembers = await Chat.findByIdAndUpdate(
     chatId,
@@ -143,7 +147,7 @@ exports.addToGroup = expressAsyncHandler(async (req, res) => {
     .populate("groupAdmin", "-password");
 
   if (!updatedGroupMembers) {
-    throw new ApiError(error.message, 404);
+    throw new ApiError("Chat not found", 404);
   } else {
     res.json(updatedGroupMembers);
   }
@@ -153,7 +157,7 @@ exports.removeFromGroup = expressAsyncHandler(async (req, res) => {
 
   const isAdmin = await Chat.findOne({ _id: chatId, groupAdmin: req.user._id });
   if (!isAdmin) {
-    throw new ApiError(error.message, 404);
+    throw new ApiError("Only the group admin can remove members", 403);
   }
   const updatedGroupMembers = await Chat.findByIdAndUpdate(
     chatId,
@@ -164,7 +168,7 @@ exports.removeFromGroup = expressAsyncHandler(async (req, res) => {
     .populate("groupAdmin", "-password");
 
   if (!updatedGroupMembers) {
-    throw new ApiError(error.message, 404);
+    throw new ApiError("Chat not found", 404);
   } else {
     res.json(updatedGroupMembers);
   }

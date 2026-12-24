@@ -54,6 +54,19 @@ const userSchema = new mongoose.Schema(
     isVerified: {
       type: Boolean,
       default: false
+    },
+    isOnline: {
+      type: Boolean,
+      default: false
+    },
+    lastSeen: {
+      type: Date,
+      default: null
+    },
+    lastSeenVisibility: {
+      type: String,
+      enum: ["everyone", "nobody", "contacts"],
+      default: "everyone"
     }
   },
   { timestamps: true }

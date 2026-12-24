@@ -9,7 +9,8 @@ const {
   verifyEmail,
   logout,
   updateUser,
-  updatePassword
+  updatePassword,
+  updateLastSeenVisibility
 } = require("../controllers/userController");
 const router = express.Router();
 const authMiddleware = require("../middlewares/authMiddleware");
@@ -28,6 +29,7 @@ router.post("/reset-password/:resetToken", resetPassword);
 router.get("/logout", authMiddleware, logout);
 
 router.put("/change-password", authMiddleware,updatePasswordValidator ,updatePassword);
+router.put("/last-seen", authMiddleware, updateLastSeenVisibility);
 
 
 router

@@ -1,5 +1,8 @@
 const { Server } = require("socket.io");
 const http = require("http");
+const User = require("./src/models/userModel");
+const Chat = require("./src/models/chatModel");
+const Message = require("./src/models/messageModel");
 const PORT = process.env.PORT || 5000;
 const app = require("./app");
 
@@ -24,14 +27,52 @@ const io = new Server(server, {
   }
 });
 
+const socketsByUser = new Map();
+
+const addUserSocket = (userId, socketId) => {
+  if (!socketsByUser.has(userId)) {
+    socketsByUser.set(userId, new Set());
+  }
+  socketsByUser.get(userId).add(socketId);
+};
+
+const removeUserSocket = (userId, socketId) => {
+  const sockets = socketsByUser.get(userId);
+  if (!sockets) return;
+  sockets.delete(socketId);
+  if (sockets.size === 0) {
+    socketsByUser.delete(userId);
+  }
+};
+
 io.on("connection", (socket) => {
   process.env.NODE_ENV === "development" &&
     console.log(`⚡: ${socket.id} user just connected`);
 
-  socket.on("subscribe", (userId) => {
+  socket.on("subscribe", async (userId) => {
     process.env.NODE_ENV === "development" &&
       console.log(`⚡: ${socket.id} subscribe to room ${userId}`);
+    if (!userId) return;
+    socket.data.userId = userId;
+    addUserSocket(userId, socket.id);
     socket.join(userId);
+    try {
+      const user = await User.findByIdAndUpdate(
+        userId,
+        { isOnline: true },
+        { new: true }
+      ).select("_id isOnline lastSeen lastSeenVisibility");
+      if (user) {
+        io.emit("presenceChanged", {
+          userId: user._id,
+          isOnline: true,
+          lastSeen: user.lastSeen,
+          lastSeenVisibility: user.lastSeenVisibility
+        });
+      }
+    } catch (error) {
+      console.error("Presence update failed:", error.message);
+    }
     socket.emit("connected");
   });
 
@@ -62,7 +103,71 @@ io.on("connection", (socket) => {
   socket.on("messageReceived", (message) => {
     process.env.NODE_ENV === "development" &&
       console.log(`⚡: ${socket.id} received message: ${message}`);
-    socket.broadcast.to(message.chatRef._id)("messageReceived", message);
+    socket.broadcast.to(message.chatRef._id).emit("messageReceived", message);
+  });
+
+  socket.on("messageDelivered", async (payload) => {
+    const messageId = payload?.messageId || payload?._id;
+    const chatId = payload?.chatId || payload?.chatRef?._id;
+    if (!messageId) return;
+
+    const deliveredAt = new Date();
+    const message = await Message.findByIdAndUpdate(
+      messageId,
+      {
+        status: "delivered",
+        deliveredAt,
+        isDelivered: true
+      },
+      { new: true }
+    );
+    if (!message) return;
+
+    const update = {
+      messageId: message._id,
+      chatId: chatId || message.chatRef,
+      deliveredAt,
+      status: "delivered"
+    };
+    io.to(String(update.chatId)).emit("messageDelivered", update);
+  });
+
+  socket.on("markMessagesRead", async (payload) => {
+    const chatId = payload?.chatId || payload;
+    const readerId = payload?.readerId || socket.data.userId;
+    if (!chatId || !readerId) return;
+
+    try {
+      const chat = await Chat.findById(chatId).select("usersRef");
+      if (!chat || !chat.usersRef.some((id) => id.toString() === readerId.toString())) {
+        return;
+      }
+
+      const readAt = new Date();
+      const result = await Message.updateMany(
+        {
+          chatRef: chatId,
+          sender: { $ne: readerId },
+          status: { $ne: "read" }
+        },
+        {
+          $set: { status: "read", readAt, isSeen: true },
+          $addToSet: { readBy: readerId }
+        }
+      );
+
+      const readUpdate = {
+        chatId,
+        readerId,
+        readAt,
+        status: "read",
+        modifiedCount: result.modifiedCount
+      };
+      io.to(String(chatId)).emit("messageRead", readUpdate);
+      io.to(String(chatId)).emit("messagesRead", readUpdate);
+    } catch (error) {
+      console.error("Mark messages read failed:", error.message);
+    }
   });
 
   socket.on("newChat", (chat, creatorId) => {
@@ -102,8 +207,32 @@ io.on("connection", (socket) => {
       console.log(`⚡: ${socket.id} left room ${userId}`);
   });
 
-  socket.on("disconnect", () => {
+  socket.on("disconnect", async () => {
+    const userId = socket.data.userId;
     socket.leaveAll();
+    if (userId) {
+      removeUserSocket(userId, socket.id);
+      if (!socketsByUser.has(userId)) {
+        try {
+          const lastSeen = new Date();
+          const user = await User.findByIdAndUpdate(
+            userId,
+            { isOnline: false, lastSeen },
+            { new: true }
+          ).select("_id isOnline lastSeen lastSeenVisibility");
+          if (user) {
+            io.emit("presenceChanged", {
+              userId: user._id,
+              isOnline: false,
+              lastSeen,
+              lastSeenVisibility: user.lastSeenVisibility
+            });
+          }
+        } catch (error) {
+          console.error("Presence disconnect update failed:", error.message);
+        }
+      }
+    }
     process.env.NODE_ENV === "development" &&
       console.log(`⚡: ${socket.id} user just disconnected`);
   });
