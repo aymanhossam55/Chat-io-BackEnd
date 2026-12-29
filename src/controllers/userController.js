@@ -247,14 +247,24 @@ exports.resetPassword = expressAsyncHandler(async (req, res) => {
 // Update user info
 exports.updateUser = expressAsyncHandler(async (req, res) => {
   const userId = req.user._id;
-  const { name, username, email, phone } = req.body;
+  const { name, username, email, phone, avatar } = req.body;
+
+  const updateFields = {};
+  if (name !== undefined) updateFields.name = name;
+  if (username !== undefined) updateFields.username = username;
+  if (email !== undefined) updateFields.email = email;
+  if (phone !== undefined) updateFields.phone = phone;
+  if (avatar !== undefined) updateFields.avatar = avatar;
+
+  if (Object.keys(updateFields).length === 0) {
+    throw new ApiError("No valid fields provided to update", 400);
+  }
 
   // Find the user by ID and update the fields
-  const updatedUser = await User.findByIdAndUpdate(
-    userId,
-    { name, username, email, phone },
-    { new: true, runValidators: true }
-  );
+  const updatedUser = await User.findByIdAndUpdate(userId, updateFields, {
+    new: true,
+    runValidators: true
+  });
 
   if (!updatedUser) {
     return res.status(404).json({ message: "User not found" });

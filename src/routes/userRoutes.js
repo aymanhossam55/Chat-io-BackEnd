@@ -20,6 +20,7 @@ const {
 const { loginValidator } = require("../validators/loginValidator");
 const { RegisterValidator } = require("../validators/RegisterValidator");
 const { updatePasswordValidator } = require("../validators/updatePasswordValidator");
+const { updateUserValidator } = require("../validators/updateUserValidator");
 
 router.post("/register", RegisterValidator, register);
 router.post("/login", loginValidator, login);
@@ -34,7 +35,7 @@ router.put("/last-seen", authMiddleware, updateLastSeenVisibility);
 
 router
   .route("/")
-  .put(authMiddleware, updateUser)
+  .put(authMiddleware, updateUserValidator, updateUser)
   .delete(authMiddleware, deleteUser)
   .get(authMiddleware, allUsers);
 
