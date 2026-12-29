@@ -5,6 +5,31 @@ const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const { sendMail } = require("../utils/Mailer");
 const ApiError = require("../utils/ApiError");
+const cloudinary = require("../config/cloudinary");
+
+const sanitizeUser = (userDoc) => {
+  const userInfo = { ...userDoc._doc };
+  delete userInfo.password;
+  delete userInfo.verificationCode;
+  delete userInfo.isVerified;
+  delete userInfo.resetToken;
+  delete userInfo.resetTokenExpire;
+  return userInfo;
+};
+
+const uploadBufferToCloudinary = (buffer, folder = "avatars") =>
+  new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      { folder },
+      (error, result) => {
+        if (error) {
+          return reject(error);
+        }
+        resolve(result);
+      }
+    );
+    stream.end(buffer);
+  });
 
 //api/user/?search=keyword
 exports.allUsers = expressAsyncHandler(async (req, res) => {
@@ -270,13 +295,39 @@ exports.updateUser = expressAsyncHandler(async (req, res) => {
     return res.status(404).json({ message: "User not found" });
   }
 
-  const userInfo = { ...updatedUser._doc };
-  delete userInfo.password;
-  delete userInfo.verificationCode;
-  delete userInfo.isVerified;
-  delete userInfo.resetToken;
-  delete userInfo.resetTokenExpire;
-  res.json({ message: "User info updated successfully", user: userInfo });
+  res.json({
+    message: "User info updated successfully",
+    user: sanitizeUser(updatedUser)
+  });
+});
+
+// Upload user avatar to Cloudinary
+exports.uploadUserAvatar = expressAsyncHandler(async (req, res) => {
+  if (!req.file) {
+    throw new ApiError("Please provide an avatar image file", 400);
+  }
+
+  if (
+    !process.env.CLOUDINARY_CLOUD_NAME ||
+    !process.env.CLOUDINARY_API_KEY ||
+    !process.env.CLOUDINARY_API_SECRET
+  ) {
+    throw new ApiError("Cloudinary environment variables are not configured", 500);
+  }
+
+  const result = await uploadBufferToCloudinary(req.file.buffer, "avatars");
+
+  const updatedUser = await User.findByIdAndUpdate(
+    req.user._id,
+    { avatar: result.secure_url },
+    { new: true, runValidators: true }
+  );
+
+  if (!updatedUser) {
+    return res.status(404).json({ message: "User not found" });
+  }
+
+  res.status(200).json({ user: sanitizeUser(updatedUser) });
 });
 
 

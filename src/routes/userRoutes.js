@@ -9,11 +9,13 @@ const {
   verifyEmail,
   logout,
   updateUser,
+  uploadUserAvatar,
   updatePassword,
   updateLastSeenVisibility
 } = require("../controllers/userController");
 const router = express.Router();
 const authMiddleware = require("../middlewares/authMiddleware");
+const { uploadAvatar } = require("../middlewares/uploadMiddleware");
 const {
   forgotPasswordValidator
 } = require("../validators/forgotPasswordValidator");
@@ -31,6 +33,7 @@ router.get("/logout", authMiddleware, logout);
 
 router.put("/change-password", authMiddleware,updatePasswordValidator ,updatePassword);
 router.put("/last-seen", authMiddleware, updateLastSeenVisibility);
+router.post("/avatar", authMiddleware, uploadAvatar, uploadUserAvatar);
 
 
 router
