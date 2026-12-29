@@ -31,18 +31,84 @@ app.set("io", io);
 const socketsByUser = new Map();
 
 const addUserSocket = (userId, socketId) => {
-  if (!socketsByUser.has(userId)) {
-    socketsByUser.set(userId, new Set());
+  const key = String(userId);
+  if (!socketsByUser.has(key)) {
+    socketsByUser.set(key, new Set());
   }
-  socketsByUser.get(userId).add(socketId);
+  socketsByUser.get(key).add(socketId);
 };
 
 const removeUserSocket = (userId, socketId) => {
-  const sockets = socketsByUser.get(userId);
+  const key = String(userId);
+  const sockets = socketsByUser.get(key);
   if (!sockets) return;
   sockets.delete(socketId);
   if (sockets.size === 0) {
-    socketsByUser.delete(userId);
+    socketsByUser.delete(key);
+  }
+};
+
+const setUserOnline = async (socket, userId) => {
+  if (!userId) return;
+  const key = String(userId);
+  socket.data.userId = key;
+  addUserSocket(key, socket.id);
+  socket.join(key);
+
+  try {
+    const user = await User.findByIdAndUpdate(
+      key,
+      { isOnline: true },
+      { new: true }
+    ).select("_id isOnline lastSeen lastSeenVisibility");
+    if (user) {
+      const payload = {
+        userId: user._id,
+        isOnline: true,
+        lastSeen: user.lastSeen,
+        lastSeenVisibility: user.lastSeenVisibility
+      };
+      io.emit("userOnline", payload);
+      io.emit("userStatusChanged", payload);
+      io.emit("presenceChanged", payload);
+    }
+  } catch (error) {
+    console.error("Presence update failed:", error.message);
+  }
+};
+
+const setUserOffline = async (socket, targetUserId) => {
+  const userId = targetUserId || socket.data.userId;
+  if (!userId) return;
+  const key = String(userId);
+
+  removeUserSocket(key, socket.id);
+  if (socket.data.userId === key) {
+    socket.data.userId = null;
+  }
+
+  if (!socketsByUser.has(key)) {
+    try {
+      const lastSeen = new Date();
+      const user = await User.findByIdAndUpdate(
+        key,
+        { isOnline: false, lastSeen },
+        { new: true }
+      ).select("_id isOnline lastSeen lastSeenVisibility");
+      if (user) {
+        const payload = {
+          userId: user._id,
+          isOnline: false,
+          lastSeen,
+          lastSeenVisibility: user.lastSeenVisibility
+        };
+        io.emit("userOffline", payload);
+        io.emit("userStatusChanged", payload);
+        io.emit("presenceChanged", payload);
+      }
+    } catch (error) {
+      console.error("Presence disconnect update failed:", error.message);
+    }
   }
 };
 
@@ -139,26 +205,7 @@ io.on("connection", (socket) => {
     process.env.NODE_ENV === "development" &&
       console.log(`⚡: ${socket.id} subscribe to room ${userId}`);
     if (!userId) return;
-    socket.data.userId = userId;
-    addUserSocket(userId, socket.id);
-    socket.join(userId);
-    try {
-      const user = await User.findByIdAndUpdate(
-        userId,
-        { isOnline: true },
-        { new: true }
-      ).select("_id isOnline lastSeen lastSeenVisibility");
-      if (user) {
-        io.emit("presenceChanged", {
-          userId: user._id,
-          isOnline: true,
-          lastSeen: user.lastSeen,
-          lastSeenVisibility: user.lastSeenVisibility
-        });
-      }
-    } catch (error) {
-      console.error("Presence update failed:", error.message);
-    }
+    await setUserOnline(socket, userId);
     socket.emit("connected");
   });
 
@@ -269,38 +316,18 @@ io.on("connection", (socket) => {
       console.log(`⚡: ${socket.id} left chat ${chatId}`);
   });
 
-  socket.on("unsubscribe", (userId) => {
-    socket.leave(userId);
+  socket.on("unsubscribe", async (userId) => {
+    if (userId) {
+      socket.leave(String(userId));
+    }
+    await setUserOffline(socket, userId);
     process.env.NODE_ENV === "development" &&
       console.log(`⚡: ${socket.id} left room ${userId}`);
   });
 
   socket.on("disconnect", async () => {
-    const userId = socket.data.userId;
     socket.leaveAll();
-    if (userId) {
-      removeUserSocket(userId, socket.id);
-      if (!socketsByUser.has(userId)) {
-        try {
-          const lastSeen = new Date();
-          const user = await User.findByIdAndUpdate(
-            userId,
-            { isOnline: false, lastSeen },
-            { new: true }
-          ).select("_id isOnline lastSeen lastSeenVisibility");
-          if (user) {
-            io.emit("presenceChanged", {
-              userId: user._id,
-              isOnline: false,
-              lastSeen,
-              lastSeenVisibility: user.lastSeenVisibility
-            });
-          }
-        } catch (error) {
-          console.error("Presence disconnect update failed:", error.message);
-        }
-      }
-    }
+    await setUserOffline(socket);
     process.env.NODE_ENV === "development" &&
       console.log(`⚡: ${socket.id} user just disconnected`);
   });
