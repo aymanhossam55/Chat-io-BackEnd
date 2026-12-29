@@ -98,7 +98,7 @@ exports.getMessages = expressAsyncHandler(async (req, res) => {
   }
 
   const readAt = new Date();
-  await Message.updateMany(
+  const readUpdateResult = await Message.updateMany(
     {
       chatRef: chatId,
       sender: { $ne: req.user._id },
@@ -113,6 +113,25 @@ exports.getMessages = expressAsyncHandler(async (req, res) => {
       $addToSet: { readBy: req.user._id }
     }
   );
+
+  if (readUpdateResult.modifiedCount > 0) {
+    const io = req.app.get("io");
+    if (io) {
+      let target = io.to(String(chatId));
+      chat.usersRef.forEach((memberId) => {
+        target = target.to(String(memberId));
+      });
+      const readPayload = {
+        chatId: String(chatId),
+        readerId: req.user._id,
+        readAt,
+        status: "read",
+        modifiedCount: readUpdateResult.modifiedCount
+      };
+      target.emit("messageRead", readPayload);
+      target.emit("messagesRead", readPayload);
+    }
+  }
   const filterObject = req.query.search
     ? {
         chatRef: chatId,

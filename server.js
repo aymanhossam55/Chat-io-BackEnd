@@ -26,6 +26,7 @@ const io = new Server(server, {
     credentials: true
   }
 });
+app.set("io", io);
 
 const socketsByUser = new Map();
 
@@ -45,7 +46,18 @@ const removeUserSocket = (userId, socketId) => {
   }
 };
 
-const markMessageDelivered = async (messageId, chatId) => {
+const emitToChatAndUsers = (emitter, chatId, userIds = []) => {
+  let target = emitter.to(String(chatId));
+  userIds.forEach((member) => {
+    const memberId = String(member?._id || member || "");
+    if (memberId) {
+      target = target.to(memberId);
+    }
+  });
+  return target;
+};
+
+const markMessageDelivered = async (messageId, chatId, userIds = []) => {
   if (!messageId) return;
   try {
     const deliveredAt = new Date();
@@ -61,7 +73,13 @@ const markMessageDelivered = async (messageId, chatId) => {
     if (!message) return;
 
     const targetChatId = String(chatId || message.chatRef);
-    io.to(targetChatId).emit("messageDelivered", {
+    let targetUsers = userIds;
+    if (!Array.isArray(targetUsers) || targetUsers.length === 0) {
+      const chat = await Chat.findById(targetChatId).select("usersRef");
+      targetUsers = chat?.usersRef || [];
+    }
+
+    emitToChatAndUsers(io, targetChatId, targetUsers).emit("messageDelivered", {
       messageId: message._id,
       chatId: targetChatId,
       deliveredAt,
@@ -105,8 +123,9 @@ const handleMarkAsRead = async (socket, payload) => {
       status: "read",
       modifiedCount: result.modifiedCount
     };
-    io.to(String(chatId)).emit("messageRead", readUpdate);
-    io.to(String(chatId)).emit("messagesRead", readUpdate);
+    const target = emitToChatAndUsers(io, chatId, chat.usersRef);
+    target.emit("messageRead", readUpdate);
+    target.emit("messagesRead", readUpdate);
   } catch (error) {
     console.error("Mark messages read failed:", error.message);
   }
@@ -167,8 +186,6 @@ io.on("connection", (socket) => {
     const chatId = message?.chatRef?._id || message?.chatRef;
     if (!chatId) return;
 
-    socket.broadcast.to(String(chatId)).emit("messageReceived", message);
-
     try {
       let usersRef = message?.chatRef?.usersRef;
       if (!Array.isArray(usersRef)) {
@@ -177,16 +194,25 @@ io.on("connection", (socket) => {
       }
 
       const senderId = String(message?.sender?._id || message?.sender || "");
-      const hasOnlineRecipient = usersRef.some((member) => {
-        const memberId = String(member?._id || member || "");
-        return memberId && memberId !== senderId && socketsByUser.has(memberId);
-      });
+      const recipientIds = usersRef
+        .map((member) => String(member?._id || member || ""))
+        .filter((memberId) => memberId && memberId !== senderId);
+
+      emitToChatAndUsers(socket.broadcast, chatId, recipientIds).emit(
+        "messageReceived",
+        message
+      );
+
+      const hasOnlineRecipient = recipientIds.some((memberId) =>
+        socketsByUser.has(memberId)
+      );
 
       if (hasOnlineRecipient && message?._id) {
-        await markMessageDelivered(message._id, chatId);
+        await markMessageDelivered(message._id, chatId, usersRef);
       }
     } catch (error) {
-      console.error("Auto delivery check failed:", error.message);
+      console.error("newMessage handling failed:", error.message);
+      socket.broadcast.to(String(chatId)).emit("messageReceived", message);
     }
   });
 
