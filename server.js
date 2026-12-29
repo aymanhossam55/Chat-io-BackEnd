@@ -45,6 +45,73 @@ const removeUserSocket = (userId, socketId) => {
   }
 };
 
+const markMessageDelivered = async (messageId, chatId) => {
+  if (!messageId) return;
+  try {
+    const deliveredAt = new Date();
+    const message = await Message.findOneAndUpdate(
+      { _id: messageId, status: "sent" },
+      {
+        status: "delivered",
+        deliveredAt,
+        isDelivered: true
+      },
+      { new: true }
+    );
+    if (!message) return;
+
+    const targetChatId = String(chatId || message.chatRef);
+    io.to(targetChatId).emit("messageDelivered", {
+      messageId: message._id,
+      chatId: targetChatId,
+      deliveredAt,
+      status: "delivered"
+    });
+  } catch (error) {
+    console.error("Mark message delivered failed:", error.message);
+  }
+};
+
+const handleMarkAsRead = async (socket, payload) => {
+  const chatId = payload?.chatId || payload;
+  const readerId = payload?.userId || payload?.readerId || socket.data.userId;
+  const messageId = payload?.messageId;
+  if (!chatId || !readerId) return;
+
+  try {
+    const chat = await Chat.findById(chatId).select("usersRef");
+    if (!chat || !chat.usersRef.some((id) => id.toString() === readerId.toString())) {
+      return;
+    }
+
+    const readAt = new Date();
+    const result = await Message.updateMany(
+      {
+        chatRef: chatId,
+        sender: { $ne: readerId },
+        status: { $ne: "read" }
+      },
+      {
+        $set: { status: "read", readAt, isSeen: true },
+        $addToSet: { readBy: readerId }
+      }
+    );
+
+    const readUpdate = {
+      chatId: String(chatId),
+      readerId,
+      ...(messageId ? { messageId } : {}),
+      readAt,
+      status: "read",
+      modifiedCount: result.modifiedCount
+    };
+    io.to(String(chatId)).emit("messageRead", readUpdate);
+    io.to(String(chatId)).emit("messagesRead", readUpdate);
+  } catch (error) {
+    console.error("Mark messages read failed:", error.message);
+  }
+};
+
 io.on("connection", (socket) => {
   process.env.NODE_ENV === "development" &&
     console.log(`⚡: ${socket.id} user just connected`);
@@ -94,80 +161,55 @@ io.on("connection", (socket) => {
     socket.broadcast.to(room).emit("stopTyping");
   });
 
-  socket.on("newMessage", (message) => {
+  socket.on("newMessage", async (message) => {
     process.env.NODE_ENV === "development" &&
       console.log(`⚡: ${socket.id} sent message: ${message}`);
-    socket.broadcast.to(message.chatRef._id).emit("messageReceived", message);
+    const chatId = message?.chatRef?._id || message?.chatRef;
+    if (!chatId) return;
+
+    socket.broadcast.to(String(chatId)).emit("messageReceived", message);
+
+    try {
+      let usersRef = message?.chatRef?.usersRef;
+      if (!Array.isArray(usersRef)) {
+        const chat = await Chat.findById(chatId).select("usersRef");
+        usersRef = chat?.usersRef || [];
+      }
+
+      const senderId = String(message?.sender?._id || message?.sender || "");
+      const hasOnlineRecipient = usersRef.some((member) => {
+        const memberId = String(member?._id || member || "");
+        return memberId && memberId !== senderId && socketsByUser.has(memberId);
+      });
+
+      if (hasOnlineRecipient && message?._id) {
+        await markMessageDelivered(message._id, chatId);
+      }
+    } catch (error) {
+      console.error("Auto delivery check failed:", error.message);
+    }
   });
 
   socket.on("messageReceived", (message) => {
     process.env.NODE_ENV === "development" &&
       console.log(`⚡: ${socket.id} received message: ${message}`);
-    socket.broadcast.to(message.chatRef._id).emit("messageReceived", message);
+    const chatId = message?.chatRef?._id || message?.chatRef;
+    if (!chatId) return;
+    socket.broadcast.to(String(chatId)).emit("messageReceived", message);
   });
 
   socket.on("messageDelivered", async (payload) => {
     const messageId = payload?.messageId || payload?._id;
-    const chatId = payload?.chatId || payload?.chatRef?._id;
-    if (!messageId) return;
+    const chatId = payload?.chatId || payload?.chatRef?._id || payload?.chatRef;
+    await markMessageDelivered(messageId, chatId);
+  });
 
-    const deliveredAt = new Date();
-    const message = await Message.findByIdAndUpdate(
-      messageId,
-      {
-        status: "delivered",
-        deliveredAt,
-        isDelivered: true
-      },
-      { new: true }
-    );
-    if (!message) return;
-
-    const update = {
-      messageId: message._id,
-      chatId: chatId || message.chatRef,
-      deliveredAt,
-      status: "delivered"
-    };
-    io.to(String(update.chatId)).emit("messageDelivered", update);
+  socket.on("markAsRead", async (payload) => {
+    await handleMarkAsRead(socket, payload);
   });
 
   socket.on("markMessagesRead", async (payload) => {
-    const chatId = payload?.chatId || payload;
-    const readerId = payload?.readerId || socket.data.userId;
-    if (!chatId || !readerId) return;
-
-    try {
-      const chat = await Chat.findById(chatId).select("usersRef");
-      if (!chat || !chat.usersRef.some((id) => id.toString() === readerId.toString())) {
-        return;
-      }
-
-      const readAt = new Date();
-      const result = await Message.updateMany(
-        {
-          chatRef: chatId,
-          sender: { $ne: readerId },
-          status: { $ne: "read" }
-        },
-        {
-          $set: { status: "read", readAt, isSeen: true },
-          $addToSet: { readBy: readerId }
-        }
-      );
-
-      const readUpdate = {
-        chatId,
-        readerId,
-        readAt,
-        status: "read",
-        modifiedCount: result.modifiedCount
-      };
-      io.to(String(chatId)).emit("messageRead", readUpdate);
-      io.to(String(chatId)).emit("messagesRead", readUpdate);
-    } catch (error) {
-      console.error("Mark messages read failed:", error.message);
-    }
+    await handleMarkAsRead(socket, payload);
   });
 
   socket.on("newChat", (chat, creatorId) => {
